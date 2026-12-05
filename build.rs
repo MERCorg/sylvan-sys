@@ -15,6 +15,7 @@ const SYLVAN_SOURCES: &[&str] = &[
     "sylvan_ldd.c",
     "sylvan_mt.c",
     "sylvan_mtbdd.c",
+    "sylvan_nodes_scratch.c",
     "sylvan_platform.c",
     "sylvan_refs.c",
     "sylvan_sl.c",
@@ -59,7 +60,10 @@ fn main() -> Result<(), String> {
         ("LACE_COUNT_STEALS", flag(false)),
         ("LACE_COUNT_SPLITS", flag(false)),
         ("LACE_BACKOFF", flag(true)),
-        ("LACE_USE_HWLOC", flag(false)),
+        // Pinning mode used when neither `lace_set_pinning` nor `LACE_PIN` chooses one.
+        ("LACE_DEFAULT_PIN", "AUTO".to_string()),
+        // Reserves 1 GB of (virtual) stack per worker, as upstream does by default.
+        ("LACE_DONT_OVERCOMMIT", flag(false)),
         ("HAVE_SCHED_GETAFFINITY", flag(target_os == "linux")),
     ]);
     configure_file(
@@ -102,6 +106,16 @@ fn main() -> Result<(), String> {
     if is_release {
         // Must match the C build, since some declarations depend on it.
         bindings = bindings.clang_arg("-DNDEBUG");
+    }
+    if is_msvc {
+        // Lace selects its Windows API implementation with `_MSC_VER && !__clang__`, and the
+        // pthreads one otherwise. The C sources are compiled by MSVC, so the bindings must see
+        // the same declarations; otherwise libclang reports that `pthread.h` is missing.
+        // Without `__clang__`, libclang no longer declares MSVC intrinsics such as
+        // `_BitScanForward`, which only occur in the bodies of inline functions.
+        bindings = bindings
+            .clang_arg("-U__clang__")
+            .clang_arg("-Wno-implicit-function-declaration");
     }
     bindings
         // The header path ends up in `extern.c`, so it must be absolute.

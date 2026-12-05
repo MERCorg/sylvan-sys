@@ -309,6 +309,7 @@ def render(generator: Generator, macros: list[Macro]) -> str:
 
 def find_bindings() -> Path:
     candidates = list((ROOT / "target").glob("*/build/sylvan-sys-*/out/bindings.rs"))
+    candidates += (ROOT / "target").glob("*/build/sylvan-sys/*/out/bindings.rs")
     if not candidates:
         sys.exit("No bindings.rs found, run `cargo build` first.")
     return max(candidates, key=lambda p: p.stat().st_mtime)

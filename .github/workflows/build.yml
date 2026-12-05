@@ -86,6 +86,25 @@ jobs:
         with:
           command: test
 
+  test-windows:
+    needs: check
+    name: Test Suite (Windows)
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: "-D warnings"
+    steps:
+      - uses: actions/checkout@v2
+        with:
+          submodules: true
+      - uses: actions-rs/toolchain@v1
+        with:
+          profile: minimal
+          toolchain: ${{ env.RUST_VERSION }}
+          override: true
+      - uses: actions-rs/cargo@v1
+        with:
+          command: test
+
   # Checks code style.
   clippy:
     needs: check

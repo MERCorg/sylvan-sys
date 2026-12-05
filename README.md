@@ -4,7 +4,7 @@
 
 # Rust Bindings for the Sylvan library
 
-This crate provides unsafe Rust bindings for the parallel multi-terminal binary decision diagram library [Sylvan](https://github.com/trolando/sylvan), currently based on version `1.11.0`, and its work-stealing framework [Lace](https://github.com/trolando/lace). The crate compiles on Linux and macOS. The minimum supported Rust version is `1.85`.
+This crate provides unsafe Rust bindings for the parallel multi-terminal binary decision diagram library [Sylvan](https://github.com/trolando/sylvan), currently based on version `1.12.8`, and its work-stealing framework [Lace](https://github.com/trolando/lace), version `1.12.1`. The crate compiles on Linux, macOS and Windows (MSVC). The minimum supported Rust version is `1.85`.
 
 Sylvan and Lace are included as git submodules in `3rd-party` and are compiled directly using the `cc` crate. Building requires a C compiler and `libclang` (used by `bindgen`). When building from a git checkout, run `git submodule update --init` first.
 
