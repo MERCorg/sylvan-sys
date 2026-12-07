@@ -51,8 +51,6 @@ fn main() -> Result<(), String> {
     let is_windows = env::var("CARGO_CFG_TARGET_FAMILY").as_deref() == Ok("windows");
     // Matches CMake's `Release` configuration, which disables the many `assert`s.
     let is_release = env::var("PROFILE").as_deref() == Ok("release");
-    let flag = |b: bool| if b { "1" } else { "0" }.to_string();
-    let feature = |name: &str| env::var_os(format!("CARGO_FEATURE_{name}")).is_some();
     let lace_stats = feature("LACE_STATS");
 
     // Lace and Sylvan normally generate these headers through CMake's `configure_file`.
@@ -65,7 +63,10 @@ fn main() -> Result<(), String> {
         // Pinning mode used when neither `lace_set_pinning` nor `LACE_PIN` chooses one.
         ("LACE_DEFAULT_PIN", "AUTO".to_string()),
         // Unless enabled, reserves 1 GB of (virtual) stack per worker, as upstream does by default.
-        ("LACE_DONT_OVERCOMMIT", flag(feature("LACE_DONT_OVERCOMMIT"))),
+        (
+            "LACE_DONT_OVERCOMMIT",
+            flag(feature("LACE_DONT_OVERCOMMIT")),
+        ),
         ("HAVE_SCHED_GETAFFINITY", flag(target_os == "linux")),
     ]);
     configure_file(
@@ -109,6 +110,17 @@ fn main() -> Result<(), String> {
         // Must match the C build, since some declarations depend on it.
         bindings = bindings.clang_arg("-DNDEBUG");
     }
+
+    if target_os == "linux" {
+        // By default, bindgen adds the search paths of a `clang` binary, which may belong to a
+        // different LLVM version than libclang. Their builtin headers then conflict: the
+        // `stdatomic.h` of one uses `#include_next` to reach the other, which skips its contents
+        // due to the shared include guard, leaving `atomic_*` undeclared. libclang already
+        // knows its own builtin headers and the system paths. On macOS, the detected paths are
+        // kept since they may be needed to find the SDK.
+        bindings = bindings.detect_include_paths(false);
+    }
+
     if is_msvc {
         // Lace selects its Windows API implementation with `_MSC_VER && !__clang__`, and the
         // pthreads one otherwise. The C sources are compiled by MSVC, so the bindings must see
@@ -119,6 +131,7 @@ fn main() -> Result<(), String> {
             .clang_arg("-U__clang__")
             .clang_arg("-Wno-implicit-function-declaration");
     }
+
     bindings
         // The header path ends up in `extern.c`, so it must be absolute.
         .header(
@@ -234,19 +247,14 @@ fn configure_file(input: &Path, output: &Path, vars: &HashMap<&str, String>) -> 
     let template = fs::read_to_string(input)
         .map_err(|e| format!("Failed to read {}: {e}", input.display()))?;
 
-    let lookup = |name: &str| -> Result<&String, String> {
-        vars.get(name)
-            .ok_or_else(|| format!("No value for `{name}` in {}", input.display()))
-    };
-
     let mut result = String::new();
     for line in template.lines() {
         let line = if let Some(name) = line.strip_prefix("#cmakedefine01 ") {
             let name = name.trim();
-            format!("#define {name} {}", lookup(name)?)
+            format!("#define {name} {}", lookup(vars, name, input)?)
         } else if let Some(rest) = line.strip_prefix("#cmakedefine ") {
             let name = rest.split_whitespace().next().unwrap_or_default();
-            match lookup(name)?.as_str() {
+            match lookup(vars, name, input)?.as_str() {
                 "" | "0" | "OFF" => format!("/* #undef {name} */"),
                 _ => format!("#define {}", rest.trim()),
             }
@@ -261,7 +269,7 @@ fn configure_file(input: &Path, output: &Path, vars: &HashMap<&str, String>) -> 
         let mut i = 0;
         while i < rest.len() {
             if i + 1 < rest.len() && !rest[i].is_empty() && vars.contains_key(rest[i]) {
-                result.push_str(lookup(rest[i])?);
+                result.push_str(lookup(vars, rest[i], input)?);
                 result.push_str(rest[i + 1]);
                 i += 2;
             } else {
@@ -274,6 +282,26 @@ fn configure_file(input: &Path, output: &Path, vars: &HashMap<&str, String>) -> 
     }
 
     fs::write(output, result).map_err(|e| format!("Failed to write {}: {e}", output.display()))
+}
+
+/// Returns the value of `name` in `vars`, which is required by the template `input`.
+fn lookup<'a>(
+    vars: &'a HashMap<&str, String>,
+    name: &str,
+    input: &Path,
+) -> Result<&'a String, String> {
+    vars.get(name)
+        .ok_or_else(|| format!("No value for `{name}` in {}", input.display()))
+}
+
+/// Returns the value of a CMake boolean.
+fn flag(value: bool) -> String {
+    if value { "1" } else { "0" }.to_string()
+}
+
+/// Returns true iff the Cargo feature `name`, in upper snake case, is enabled.
+fn feature(name: &str) -> bool {
+    env::var_os(format!("CARGO_FEATURE_{name}")).is_some()
 }
 
 /// Extracts the `VERSION x.y.z` of the `project(...)` declaration in a CMakeLists.txt.
