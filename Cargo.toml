@@ -20,7 +20,6 @@ include = [
     "/3rd-party/sylvan/src",
 ]
 description = "Bindings for the Sylvan parallel decision diagrams library."
-homepage = "https://github.com/daemontus/sylvan-sys"
 repository = "https://github.com/daemontus/sylvan-sys"
 readme = "README.md"
 keywords = ["bdd", "symbolic", "parallel"]
@@ -28,6 +27,6 @@ categories = ["data-structures", "mathematics", "science"]
 license = "Apache-2.0"
 
 [build-dependencies]
-cc = { version = "1.9", features = ["parallel"] }
+cc = { version = "1.13", features = ["parallel"] }
 cargo-emit = "0.2"
-bindgen = { version = "0.72", features = ["experimental"] }
+bindgen = { version = "0.73", features = ["experimental"] }
