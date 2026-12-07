@@ -22,4 +22,73 @@ void lace_run_callback(lace_callback_t callback, void* context);
  */
 double sylvan_sys_lddmc_satcount(MDD mdd);
 
+/**
+ * Calls `callback(context, 0)` and `callback(context, 1)`, in parallel: the second is spawned as a Lace task that
+ * another worker can steal, and the first runs on the calling worker, after which the second is synced. This is
+ * the `join` of a fork-join pool; while it waits for a stolen task the calling worker can run other tasks.
+ * Can be called from a Lace worker or from any other thread, which then waits for a worker to run it.
+ */
+typedef void (*sylvan_sys_index_callback_t)(void* context, size_t index);
+void sylvan_sys_join(sylvan_sys_index_callback_t callback, void* context);
+
+/**
+ * Runs `callback(context)` once on every Lace worker, with Lace's TOGETHER: all workers start and finish
+ * it together. Can be called from a Lace worker or from any other thread.
+ */
+void sylvan_sys_on_each_worker(lace_callback_t callback, void* context);
+
+/**
+ * A saturation event, see `sylvan_sys_lddmc_saturate`.
+ */
+typedef struct {
+    /* The first position that the event reads or writes; it fires on the nodes at this position. */
+    size_t top;
+    /* The relation meta of the event (as for `lddmc_relprod`) from position `top` on. */
+    MDD meta;
+    /* The index of the event that is passed to the relation callback. */
+    size_t index;
+} sylvan_sys_saturation_event;
+
+/**
+ * Returns the relation that event `index` fires on `set`, a set at the event's top position, as an
+ * owned reference (as `lddmc_ref`), which saturation takes over. `set` is protected by the caller.
+ */
+typedef MDD (*sylvan_sys_relation_callback_t)(void* context, size_t index, MDD set);
+
+/**
+ * Called with the set of states at position 0 that saturation has built so far, which only grows
+ * during one call. `set` is protected by the caller.
+ */
+typedef void (*sylvan_sys_progress_callback_t)(void* context, MDD set);
+
+typedef struct {
+    /* The events, sorted on `top`. */
+    const sylvan_sys_saturation_event* events;
+    size_t count;
+    /* Whether the children of a node are saturated in parallel; the callbacks must then be thread safe. */
+    int parallel;
+    sylvan_sys_relation_callback_t relation;
+    /* May be NULL. */
+    sylvan_sys_progress_callback_t progress;
+    void* context;
+} sylvan_sys_saturation;
+
+/**
+ * Saturation (van Dijk, Meijer, van de Pol, Multi-core on-the-fly saturation,
+ * TACAS 2019): returns the smallest superset of `set` that is closed under
+ * every event, computed bottom-up. Before an event fires on a node at its top
+ * position the relation callback is asked for the relation to fire, so
+ * relations can be learned on the fly.
+ *
+ * Results are memoized under an epoch that is new for every call, so a call
+ * never reuses the results of an earlier one. Results inside one call can miss
+ * transitions that a relation gained after they were computed, so callers that
+ * learn repeat the call until nothing changes, as mCRL2's `saturate` does
+ * internally.
+ *
+ * Must be called from a Lace worker. The result is unprotected, like the result
+ * of every Sylvan operation.
+ */
+MDD sylvan_sys_lddmc_saturate(const sylvan_sys_saturation* saturation, MDD set);
+
 #endif

@@ -3,7 +3,6 @@ name = "sylvan-sys"
 version = "2.0.0"
 edition = "2024"
 rust-version = "1.85"
-authors = ["Samuel Pastva <sam.pastva@gmail.com>"]
 build = "build.rs"
 # Prevents linking two versions of Sylvan into the same binary.
 links = "sylvan"
