@@ -52,18 +52,20 @@ fn main() -> Result<(), String> {
     // Matches CMake's `Release` configuration, which disables the many `assert`s.
     let is_release = env::var("PROFILE").as_deref() == Ok("release");
     let flag = |b: bool| if b { "1" } else { "0" }.to_string();
+    let feature = |name: &str| env::var_os(format!("CARGO_FEATURE_{name}")).is_some();
+    let lace_stats = feature("LACE_STATS");
 
     // Lace and Sylvan normally generate these headers through CMake's `configure_file`.
     let lace_vars = HashMap::from([
-        ("LACE_PIE_TIMES", flag(false)),
-        ("LACE_COUNT_TASKS", flag(false)),
-        ("LACE_COUNT_STEALS", flag(false)),
-        ("LACE_COUNT_SPLITS", flag(false)),
+        ("LACE_PIE_TIMES", flag(lace_stats)),
+        ("LACE_COUNT_TASKS", flag(lace_stats)),
+        ("LACE_COUNT_STEALS", flag(lace_stats)),
+        ("LACE_COUNT_SPLITS", flag(lace_stats)),
         ("LACE_BACKOFF", flag(true)),
         // Pinning mode used when neither `lace_set_pinning` nor `LACE_PIN` chooses one.
         ("LACE_DEFAULT_PIN", "AUTO".to_string()),
-        // Reserves 1 GB of (virtual) stack per worker, as upstream does by default.
-        ("LACE_DONT_OVERCOMMIT", flag(false)),
+        // Unless enabled, reserves 1 GB of (virtual) stack per worker, as upstream does by default.
+        ("LACE_DONT_OVERCOMMIT", flag(feature("LACE_DONT_OVERCOMMIT"))),
         ("HAVE_SCHED_GETAFFINITY", flag(target_os == "linux")),
     ]);
     configure_file(
@@ -77,7 +79,7 @@ fn main() -> Result<(), String> {
         ("PROJECT_VERSION_MAJOR", major),
         ("PROJECT_VERSION_MINOR", minor),
         ("PROJECT_VERSION_PATCH", patch),
-        ("SYLVAN_STATS", flag(false)),
+        ("SYLVAN_STATS", flag(feature("STATS"))),
         // On Windows, this uses `VirtualAlloc` instead.
         ("SYLVAN_USE_MMAP", flag(true)),
         // CMake detects this at configure time, which is not possible when cross compiling.
@@ -135,6 +137,8 @@ fn main() -> Result<(), String> {
         .allowlist_function("(sylvan|mtbdd|lddmc|zdd|lace)_.*")
         .allowlist_type("(sylvan|mtbdd|lddmc|zdd|lace)_.*")
         .allowlist_var("(sylvan|mtbdd|lddmc|zdd|lace)_.*")
+        // The indices into the `counters` and `timers` of `sylvan_stats_t`.
+        .allowlist_type("Sylvan_(Counters|Timers)")
         // These are `static const` in the headers, so there is no symbol to link against. They
         // are defined as Rust constants instead.
         .blocklist_item("(sylvan|mtbdd|zdd)_(complement|false|true|invalid)")

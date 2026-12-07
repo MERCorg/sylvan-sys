@@ -17,6 +17,7 @@ struct Results {
     or_equals_not_nand: bool,
     min_intermediate: usize,
     big_bdd: usize,
+    stats: Option<Box<sylvan_stats_t>>,
 }
 
 unsafe extern "C" fn sylvan_task(context: *mut c_void) {
@@ -51,6 +52,10 @@ unsafe extern "C" fn sylvan_task(context: *mut c_void) {
         }
 
         results.big_bdd = sylvan_nodecount(big_bdd);
+
+        let mut stats = Box::new(std::mem::zeroed::<sylvan_stats_t>());
+        sylvan_stats_snapshot(&mut *stats);
+        results.stats = Some(stats);
     }
 }
 
@@ -79,6 +84,18 @@ pub fn basic_functionality_test() {
         assert!(results.or_equals_not_nand);
         assert!(results.min_intermediate > 0);
         assert_eq!(4091, results.big_bdd);
+
+        // The counters are only maintained with the `stats` feature.
+        let stats = results.stats.as_ref().unwrap();
+        let and_calls = stats.counters[Sylvan_Counters_BDD_AND as usize];
+        let nodes_created = stats.counters[Sylvan_Counters_BDD_NODES_CREATED as usize];
+        if cfg!(feature = "stats") {
+            assert!(and_calls > 0);
+            assert!(nodes_created > 0);
+        } else {
+            assert_eq!(0, and_calls);
+            assert_eq!(0, nodes_created);
+        }
 
         sylvan_quit();
         lace_stop();

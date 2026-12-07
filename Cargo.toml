@@ -26,6 +26,17 @@ keywords = ["bdd", "symbolic", "parallel"]
 categories = ["data-structures", "mathematics", "science"]
 license = "Apache-2.0"
 
+[features]
+# Enables Sylvan's operation, cache and garbage collection counters and timers (`SYLVAN_STATS`),
+# read with `sylvan_stats_snapshot` or printed with `sylvan_stats_report`.
+stats = []
+# Enables Lace's task, steal, split and timing counters (`LACE_COUNT_TASKS`, `LACE_COUNT_STEALS`,
+# `LACE_COUNT_SPLITS` and `LACE_PIE_TIMES`), printed with `lace_count_report`.
+lace-stats = []
+# Gives Lace workers 16-64 MB stacks instead of reserving 1 GB of virtual memory per worker
+# (`LACE_DONT_OVERCOMMIT`), for systems where memory overcommit is disabled.
+lace-dont-overcommit = []
+
 [build-dependencies]
 cc = { version = "1.13", features = ["parallel"] }
 cargo-emit = "0.2"

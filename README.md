@@ -51,6 +51,14 @@ fn main() {
 
 A slightly more involved example is also available in the `test.rs` module.
 
+## Features
+
+All features are disabled by default.
+
+ - `stats`: enables Sylvan's counters and timers (`SYLVAN_STATS`). Read them with `sylvan_stats_snapshot`, indexing `counters` with the `Sylvan_Counters_*` constants, or print a report with `sylvan_stats_report(file)`.
+ - `lace-stats`: enables Lace's task, steal, split and timing counters. Print them with `lace_count_report()` (to stdout) or `lace_count_report_file(file)`.
+ - `lace-dont-overcommit`: gives Lace workers 16-64 MB stacks instead of reserving 1 GB of virtual memory per worker, for systems where memory overcommit is disabled.
+
 ## Upgrading from 1.x
 
 Version `2.0.0` replaces the hand-written wrapper with generated bindings, which breaks the API:
