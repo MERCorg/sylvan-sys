@@ -145,7 +145,7 @@ fn main() -> Result<(), String> {
         .clang_arg(format!("-I{}", sylvan_dir.display()))
         .clang_arg(format!("-I{}", out_dir.display()))
         .clang_arg("-std=gnu11")
-        .rust_target(bindgen::RustTarget::stable(85, 0).map_err(|e| e.to_string())?)
+        .rust_target(bindgen::RustTarget::stable(95, 0).map_err(|e| e.to_string())?)
         .rust_edition(bindgen::RustEdition::Edition2024)
         .allowlist_function("(sylvan|mtbdd|lddmc|zdd|lace)_.*")
         .allowlist_type("(sylvan|mtbdd|lddmc|zdd|lace)_.*")
@@ -154,7 +154,7 @@ fn main() -> Result<(), String> {
         .allowlist_type("Sylvan_(Counters|Timers)")
         // These are `static const` in the headers, so there is no symbol to link against. They
         // are defined as Rust constants instead.
-        .blocklist_item("(sylvan|mtbdd|zdd)_(complement|false|true|invalid)")
+        .blocklist_item("(sylvan|mtbdd|zdd|lddmc)_(complement|false|true|invalid)")
         // Declared in `sylvan_zdd.h`, but not implemented.
         .blocklist_function("zdd_map_(add|addall|contains|count|remove|removeall)")
         // Returns `long double`, which has no Rust equivalent; see `lddmc_satcount` in lib.rs.
