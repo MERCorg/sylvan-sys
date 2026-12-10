@@ -69,6 +69,30 @@ pub const zdd_false: ZDD = 0;
 pub const zdd_true: ZDD = 0x8000000000000000;
 pub const zdd_invalid: ZDD = u64::MAX;
 
+/// The empty set of vectors.
+pub const lddmc_false: MDD = 0;
+/// The set that contains only the empty vector.
+pub const lddmc_true: MDD = 1;
+
+// The values of the `meta` LDD of `lddmc_relprod`, `lddmc_relprev` and `lddmc_relprod_union`, which has one
+// value per position of the state vectors. These are documented in `sylvan_ldd.c`, not in a header.
+
+/// The position is not in the relation, and is copied.
+pub const LDDMC_META_SKIP: u32 = 0;
+/// The position is read: the relation has a level for its value before the transition.
+pub const LDDMC_META_READ: u32 = 1;
+/// The position is written: the relation has a level for its value after the transition. Follows a
+/// [`LDDMC_META_READ`] of the same position.
+pub const LDDMC_META_WRITE: u32 = 2;
+/// The position is only read, and not changed by the relation.
+pub const LDDMC_META_ONLY_READ: u32 = 3;
+/// The position is only written, regardless of its value before the transition.
+pub const LDDMC_META_ONLY_WRITE: u32 = 4;
+/// The relation has a level for an action label, which is not part of the state vectors.
+pub const LDDMC_META_ACTION_LABEL: u32 = 5;
+/// Ends the meta: the remaining positions are not in the relation. `lddmc_relprev` requires it.
+pub const LDDMC_META_END: u32 = u32::MAX;
+
 // Macros that are not translated by `tools/generate_macros.py`.
 
 /// Rust version of the C macro `mtbdd_leafcount(dd)`.

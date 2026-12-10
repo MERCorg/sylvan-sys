@@ -18,6 +18,8 @@ struct Results {
     min_intermediate: usize,
     big_bdd: usize,
     stats: Option<Box<sylvan_stats_t>>,
+    empty_vector: MDD,
+    empty_set: MDD,
 }
 
 unsafe extern "C" fn sylvan_task(context: *mut c_void) {
@@ -53,11 +55,31 @@ unsafe extern "C" fn sylvan_task(context: *mut c_void) {
 
         results.big_bdd = sylvan_nodecount(big_bdd);
 
+        // The Rust constants of the LDD terminals are the C ones, which bindgen does not export.
+        let mut values = [1u32, 2];
+        results.empty_vector = lddmc_cube(values.as_mut_ptr(), 0);
+        let cube = lddmc_cube(values.as_mut_ptr(), values.len());
+        results.empty_set = lddmc_minus(cube, cube);
+
         let mut stats = Box::new(std::mem::zeroed::<sylvan_stats_t>());
         sylvan_stats_snapshot(&mut *stats);
         results.stats = Some(stats);
     }
 }
+
+unsafe extern "C" fn increment(context: *mut c_void) {
+    unsafe { *(context as *mut usize) += 1 };
+}
+
+/// Joins two increments of the `usize` at `context`, one after the other, on a worker.
+unsafe extern "C" fn nested_join(context: *mut c_void) {
+    unsafe {
+        sylvan_sys_join(Some(increment), context, Some(nothing), std::ptr::null_mut());
+        sylvan_sys_join(Some(nothing), std::ptr::null_mut(), Some(increment), context);
+    }
+}
+
+unsafe extern "C" fn nothing(_context: *mut c_void) {}
 
 #[test]
 pub fn basic_functionality_test() {
@@ -68,6 +90,7 @@ pub fn basic_functionality_test() {
         sylvan_set_limits(1 << 26, 1, 5);
         sylvan_init_package();
         sylvan_init_bdd();
+        sylvan_init_ldd();
         sylvan_gc_disable();
         sylvan_register_quit(Some(termination_handler));
 
@@ -84,6 +107,21 @@ pub fn basic_functionality_test() {
         assert!(results.or_equals_not_nand);
         assert!(results.min_intermediate > 0);
         assert_eq!(4091, results.big_bdd);
+        assert_eq!(lddmc_true, results.empty_vector);
+        assert_eq!(lddmc_false, results.empty_set);
+
+        // Both halves of a join run, each with its own context, from outside and from inside a worker.
+        let mut a = 0usize;
+        let mut b = 0usize;
+        sylvan_sys_join(
+            Some(increment),
+            &mut a as *mut usize as *mut c_void,
+            Some(increment),
+            &mut b as *mut usize as *mut c_void,
+        );
+        assert_eq!((1, 1), (a, b));
+        lace_run_callback(Some(nested_join), &mut a as *mut usize as *mut c_void);
+        assert_eq!(3, a);
 
         // The counters are only maintained with the `stats` feature.
         let stats = results.stats.as_ref().unwrap();
