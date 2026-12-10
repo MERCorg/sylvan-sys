@@ -6,7 +6,6 @@
 
 // The Rust constants in `src/lib.rs` assume that ZDDs use complement edges.
 static_assert(zdd_true == UINT64_C(0x8000000000000000), "ZDD_COMPLEMENT_EDGES must be enabled");
-
 VOID_TASK_2(lace_run_callback_task, lace_callback_t, callback, void*, context)
 {
     callback(context);
@@ -30,20 +29,15 @@ double sylvan_sys_lddmc_satcount(MDD mdd) {
     return (double)lddmc_satcount(mdd);
 }
 
-VOID_TASK_3(sylvan_sys_index_task, sylvan_sys_index_callback_t, callback, void*, context, size_t, index)
+VOID_TASK_4(sylvan_sys_join_task, lace_callback_t, a, void*, context_a, lace_callback_t, b, void*, context_b)
 {
-    callback(context, index);
+    SPAWN(lace_run_callback_task, b, context_b);
+    a(context_a);
+    SYNC(lace_run_callback_task);
 }
 
-VOID_TASK_2(sylvan_sys_join_task, sylvan_sys_index_callback_t, callback, void*, context)
-{
-    SPAWN(sylvan_sys_index_task, callback, context, 1);
-    callback(context, 0);
-    SYNC(sylvan_sys_index_task);
-}
-
-void sylvan_sys_join(sylvan_sys_index_callback_t callback, void* context) {
-    RUN(sylvan_sys_join_task, callback, context);
+void sylvan_sys_join(lace_callback_t a, void* context_a, lace_callback_t b, void* context_b) {
+    RUN(sylvan_sys_join_task, a, context_a, b, context_b);
 }
 
 VOID_TASK_2(sylvan_sys_on_each_worker_task, lace_callback_t, callback, void*, context)

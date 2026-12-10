@@ -23,13 +23,13 @@ void lace_run_callback(lace_callback_t callback, void* context);
 double sylvan_sys_lddmc_satcount(MDD mdd);
 
 /**
- * Calls `callback(context, 0)` and `callback(context, 1)`, in parallel: the second is spawned as a Lace task that
- * another worker can steal, and the first runs on the calling worker, after which the second is synced. This is
- * the `join` of a fork-join pool; while it waits for a stolen task the calling worker can run other tasks.
- * Can be called from a Lace worker or from any other thread, which then waits for a worker to run it.
+ * Calls `a(context_a)` and `b(context_b)`, in parallel: `b` is spawned as a Lace task that another worker can
+ * steal, and `a` runs on the calling worker, after which `b` is synced. This is the `join` of a fork-join pool;
+ * while it waits for a stolen task the calling worker can run other tasks. When this returns both have returned,
+ * and Lace's SYNC orders everything that `b` did before the return. Can be called from a Lace worker or from any
+ * other thread, which then waits for a worker to run it.
  */
-typedef void (*sylvan_sys_index_callback_t)(void* context, size_t index);
-void sylvan_sys_join(sylvan_sys_index_callback_t callback, void* context);
+void sylvan_sys_join(lace_callback_t a, void* context_a, lace_callback_t b, void* context_b);
 
 /**
  * Runs `callback(context)` once on every Lace worker, with Lace's TOGETHER: all workers start and finish
