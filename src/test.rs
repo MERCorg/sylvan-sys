@@ -74,8 +74,18 @@ unsafe extern "C" fn increment(context: *mut c_void) {
 /// Joins two increments of the `usize` at `context`, one after the other, on a worker.
 unsafe extern "C" fn nested_join(context: *mut c_void) {
     unsafe {
-        sylvan_sys_join(Some(increment), context, Some(nothing), std::ptr::null_mut());
-        sylvan_sys_join(Some(nothing), std::ptr::null_mut(), Some(increment), context);
+        sylvan_sys_join(
+            Some(increment),
+            context,
+            Some(nothing),
+            std::ptr::null_mut(),
+        );
+        sylvan_sys_join(
+            Some(nothing),
+            std::ptr::null_mut(),
+            Some(increment),
+            context,
+        );
     }
 }
 
