@@ -91,4 +91,50 @@ typedef struct {
  */
 MDD sylvan_sys_lddmc_saturate(const sylvan_sys_saturation* saturation, MDD set);
 
+/**
+ * A predecessor saturation event with a fixed transition relation, see
+ * `sylvan_sys_lddmc_saturate_predecessors`.
+ */
+typedef struct {
+    /* The first position that the event reads or writes; it fires on the nodes at this position. */
+    size_t top;
+    /* The relation meta of the event (as for `lddmc_relprev`) from position `top` on. */
+    MDD meta;
+    /* The transition relation of the event (as for `lddmc_relprev`), protected by the caller. */
+    MDD relation;
+} sylvan_sys_predecessor_event;
+
+typedef struct {
+    /* The events, sorted on `top`. */
+    const sylvan_sys_predecessor_event* events;
+    size_t count;
+    /* Whether the down and right branches of a node are saturated in parallel. */
+    int parallel;
+    /*
+     * Identifies this event/relation set in Sylvan's operation cache. Calls with the same `epoch`
+     * share cached entries, so callers must pass a distinct `epoch` whenever `events` (including
+     * their `top`, `meta`, or `relation`) change.
+     */
+    uint64_t epoch;
+} sylvan_sys_predecessor_saturation;
+
+/**
+ * Constrained predecessor saturation (Zhao and Ciardo, Symbolic CTL model checking of
+ * asynchronous systems using constrained saturation, ATVA 2009; recursive formulation after
+ * van Dijk, Meijer, van de Pol, TACAS 2019): returns `mu X. set U (constraint cap pre(X))`,
+ * the vectors of `set` and those of `constraint` that reach `set` through vectors of
+ * `constraint` only, where `pre` takes one step back along any event in `saturation->events`.
+ *
+ * `set`, `constraint`, and every event's `meta` and `relation` must be protected by the caller
+ * for the duration of the call. Results are memoized in Sylvan's operation cache under
+ * `(node, constraint, depth, epoch)`.
+ *
+ * Must be called from a Lace worker. The result is unprotected, like the result of every Sylvan
+ * operation.
+ */
+MDD sylvan_sys_lddmc_saturate_predecessors(
+    const sylvan_sys_predecessor_saturation* saturation,
+    MDD set,
+    MDD constraint);
+
 #endif
