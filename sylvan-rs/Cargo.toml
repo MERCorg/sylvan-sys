@@ -1,0 +1,15 @@
+[package]
+name = "sylvan-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Safe interface to the LDD and BDD operations of the Sylvan parallel decision diagrams library."
+repository = "https://github.com/MERCorg/sylvan-sys"
+readme = "README.md"
+keywords = ["bdd", "ldd", "symbolic", "parallel"]
+categories = ["data-structures", "mathematics", "science"]
+license = "BSL-1.0"
+
+[dependencies]
+log = { version = "0.4", features = ["kv"] }
+sylvan-sys = { version = "2.0.0", path = ".." }
