@@ -342,7 +342,8 @@ unsafe extern "C" fn test_deterministic(_context: *mut c_void) {
         // Progress: with a fresh epoch (a cache hit at the root reports nothing), every reported set
         // is a subset of the result, the reports only grow, and the last one is the result.
         for (parallel, epoch) in [(0, 4), (1, 5)] {
-            let mut reports: std::sync::Mutex<Vec<Vec<Vec<u32>>>> = std::sync::Mutex::new(Vec::new());
+            let mut reports: std::sync::Mutex<Vec<Vec<Vec<u32>>>> =
+                std::sync::Mutex::new(Vec::new());
             let sat = sylvan_sys_predecessor_saturation {
                 events: events.as_ptr(),
                 count: events.len(),
@@ -356,7 +357,10 @@ unsafe extern "C" fn test_deterministic(_context: *mut c_void) {
 
             let reports = reports.into_inner().unwrap();
             let result = to_vectors(expected);
-            assert!(!reports.is_empty(), "no progress reported, parallel={parallel}");
+            assert!(
+                !reports.is_empty(),
+                "no progress reported, parallel={parallel}"
+            );
             for (index, report) in reports.iter().enumerate() {
                 assert!(
                     report.iter().all(|vector| result.contains(vector)),
@@ -371,7 +375,11 @@ unsafe extern "C" fn test_deterministic(_context: *mut c_void) {
                     );
                 }
             }
-            assert_eq!(reports.last(), Some(&result), "last report, parallel={parallel}");
+            assert_eq!(
+                reports.last(),
+                Some(&result),
+                "last report, parallel={parallel}"
+            );
         }
 
         for mdd in [
