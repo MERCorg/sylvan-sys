@@ -210,13 +210,23 @@ impl Ldd {
     /// `events` change.
     ///
     /// With `parallel`, independent branches of a node are saturated in parallel on the Lace workers.
-    pub fn saturate_predecessors(
+    ///
+    /// `progress` is called with the set at position 0 built so far, after it was saturated with the
+    /// deeper events and after every round of firing the events at position 0 that grew it. Every such set
+    /// is a subset of the result, and they only grow. It is only called when an event has `top == 0`, and
+    /// not when the result is found in the cache. The same restrictions as for the callbacks of
+    /// [`Ldd::saturate`] apply; a panic in `progress` is propagated after saturation finished.
+    pub fn saturate_predecessors<P>(
         &self,
         constraint: &Ldd,
         events: &[PredecessorEvent<'_>],
         epoch: u64,
         parallel: bool,
-    ) -> Ldd {
+        progress: Option<&P>,
+    ) -> Ldd
+    where
+        P: Fn(&Ldd) + Sync + ?Sized,
+    {
         let mut order: Vec<usize> = (0..events.len()).collect();
         order.sort_by_key(|&i| events[i].top);
         let metas: Vec<Ldd> = order
@@ -242,11 +252,21 @@ impl Ldd {
             })
             .collect();
 
+        // Only the progress callback of the shared context is used; there is no relation callback.
+        let context: Context<'_, (), (), P> = Context {
+            relation: &(),
+            progress,
+            failed: AtomicBool::new(false),
+            error: Mutex::new(None),
+            panic: Mutex::new(None),
+        };
         let saturation = ffi::sylvan_sys_predecessor_saturation {
             events: ffi_events.as_ptr(),
             count: ffi_events.len(),
             parallel: i32::from(parallel),
             epoch,
+            progress: progress.map(|_| progress_callback::<(), (), P> as unsafe extern "C" fn(*mut c_void, ffi::MDD)),
+            context: &context as *const Context<'_, (), (), P> as *mut c_void,
         };
         // Raw pointers are not `Send`, their addresses are.
         let pointer = &saturation as *const ffi::sylvan_sys_predecessor_saturation as usize;
@@ -263,6 +283,10 @@ impl Ldd {
             )
         });
         drop(metas);
+
+        if let Some(payload) = context.panic.into_inner().unwrap_or_else(|e| e.into_inner()) {
+            resume_unwind(payload);
+        }
         result
     }
 }
