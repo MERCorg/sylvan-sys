@@ -116,6 +116,16 @@ typedef struct {
      * their `top`, `meta`, or `relation`) change.
      */
     uint64_t epoch;
+    /*
+     * May be NULL. Called with `context` and the set at position 0 that saturation has built so
+     * far, after it was saturated with the deeper events and after every round of firing the
+     * events at position 0 that grew it. Every such set is a subset of the result, and they only
+     * grow during one call. It is only called when an event has `top == 0`, since otherwise no
+     * set at position 0 exists before the call returns. With `parallel` it may be called from
+     * any worker, so it must be thread safe. The set is protected by the caller.
+     */
+    sylvan_sys_progress_callback_t progress;
+    void* context;
 } sylvan_sys_predecessor_saturation;
 
 /**

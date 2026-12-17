@@ -22,6 +22,14 @@ unsafe fn make_set(vectors: &[&[u32]]) -> MDD {
     }
 }
 
+/// Progress callback of the tests: appends the vectors of `set` to the `Mutex<Vec<_>>` that
+/// `context` points to.
+unsafe extern "C" fn record_progress(context: *mut c_void, set: MDD) {
+    let reports = unsafe { &*(context as *const std::sync::Mutex<Vec<Vec<Vec<u32>>>>) };
+    let vectors = unsafe { to_vectors(set) };
+    reports.lock().unwrap().push(vectors);
+}
+
 /// Builds a meta LDD from a slice of `LDDMC_META_*` values.
 unsafe fn make_meta(values: &[u32]) -> MDD {
     unsafe { lddmc_cube(values.as_ptr().cast_mut(), values.len()) }
@@ -245,6 +253,8 @@ unsafe extern "C" fn test_deterministic(_context: *mut c_void) {
                 count: events.len(),
                 parallel,
                 epoch: 1,
+                progress: None,
+                context: std::ptr::null_mut(),
             };
             let actual = sylvan_sys_lddmc_saturate_predecessors(&sat, set, constraint);
             assert_eq!(actual, expected, "parallel={parallel}");
@@ -267,6 +277,8 @@ unsafe extern "C" fn test_deterministic(_context: *mut c_void) {
                 count: 0,
                 parallel,
                 epoch: 1,
+                progress: None,
+                context: std::ptr::null_mut(),
             };
             assert_eq!(
                 sylvan_sys_lddmc_saturate_predecessors(&empty_sat, set, constraint),
@@ -281,6 +293,8 @@ unsafe extern "C" fn test_deterministic(_context: *mut c_void) {
             count: fewer_events.len(),
             parallel: 1,
             epoch: 2,
+            progress: None,
+            context: std::ptr::null_mut(),
         };
         let actual_epoch2 = sylvan_sys_lddmc_saturate_predecessors(&sat_epoch2, set, constraint);
         assert_eq!(
@@ -312,6 +326,8 @@ unsafe extern "C" fn test_deterministic(_context: *mut c_void) {
             count: 1,
             parallel: 1,
             epoch: 3,
+            progress: None,
+            context: std::ptr::null_mut(),
         };
         let copy_actual =
             sylvan_sys_lddmc_saturate_predecessors(&copy_sat, copy_set, copy_constraint);
@@ -322,6 +338,41 @@ unsafe extern "C" fn test_deterministic(_context: *mut c_void) {
             to_vectors(copy_actual),
             vec![vec![0, 5, 0], vec![0, 5, 1], vec![2, 5, 0], vec![2, 5, 1]]
         );
+
+        // Progress: with a fresh epoch (a cache hit at the root reports nothing), every reported set
+        // is a subset of the result, the reports only grow, and the last one is the result.
+        for (parallel, epoch) in [(0, 4), (1, 5)] {
+            let mut reports: std::sync::Mutex<Vec<Vec<Vec<u32>>>> = std::sync::Mutex::new(Vec::new());
+            let sat = sylvan_sys_predecessor_saturation {
+                events: events.as_ptr(),
+                count: events.len(),
+                parallel,
+                epoch,
+                progress: Some(record_progress),
+                context: (&mut reports as *mut std::sync::Mutex<Vec<Vec<Vec<u32>>>>).cast(),
+            };
+            let actual = sylvan_sys_lddmc_saturate_predecessors(&sat, set, constraint);
+            assert_eq!(actual, expected, "progress parallel={parallel}");
+
+            let reports = reports.into_inner().unwrap();
+            let result = to_vectors(expected);
+            assert!(!reports.is_empty(), "no progress reported, parallel={parallel}");
+            for (index, report) in reports.iter().enumerate() {
+                assert!(
+                    report.iter().all(|vector| result.contains(vector)),
+                    "report {index} is not a subset of the result, parallel={parallel}"
+                );
+                if index > 0 {
+                    let previous = &reports[index - 1];
+                    assert!(
+                        previous.iter().all(|vector| report.contains(vector)),
+                        "report {index} does not contain report {}, parallel={parallel}",
+                        index - 1
+                    );
+                }
+            }
+            assert_eq!(reports.last(), Some(&result), "last report, parallel={parallel}");
+        }
 
         for mdd in [
             meta_a_full,
@@ -452,6 +503,8 @@ unsafe extern "C" fn test_random_differential(_context: *mut c_void) {
                         count: sat_events.len(),
                         parallel,
                         epoch,
+                        progress: None,
+                        context: std::ptr::null_mut(),
                     };
                     let actual = sylvan_sys_lddmc_saturate_predecessors(&sat, set, constraint);
                     assert_eq!(
@@ -566,6 +619,8 @@ unsafe extern "C" fn test_gc_stress(_context: *mut c_void) {
                 count: sat_events.len(),
                 parallel: 1,
                 epoch: 1000 + trial as u64,
+                progress: None,
+                context: std::ptr::null_mut(),
             };
             let actual = lddmc_ref(sylvan_sys_lddmc_saturate_predecessors(
                 &sat, set, constraint,

@@ -251,10 +251,15 @@ TASK_5(MDD, sylvan_sys_sat_pred_task, const sylvan_sys_sat_pred_ctx*, ctx, MDD, 
         size_t n = 1;
         while (first + n < sat->count && sat->events[first + n].top == top) n++;
 
+        // Only here is `set` the whole set at position 0 (the right siblings at `depth < top`
+        // are parts of it), so progress is reported from this branch only.
+        const int report = (depth == 0 && sat->progress != NULL);
+
         lddmc_refs_pushptr(&set);
         if (first + n < sat->count) {
             set = CALL(sylvan_sys_sat_pred_task, ctx, set, constraint, first + n, depth);
         }
+        if (report) sat->progress(sat->context, set);
 
         // Fire the events of this position until nothing changes, re-saturating with the
         // deeper events whenever a round grows `set`.
@@ -275,6 +280,7 @@ TASK_5(MDD, sylvan_sys_sat_pred_task, const sylvan_sys_sat_pred_ctx*, ctx, MDD, 
             if (first + n < sat->count) {
                 set = CALL(sylvan_sys_sat_pred_task, ctx, set, constraint, first + n, depth);
             }
+            if (report) sat->progress(sat->context, set);
         }
         lddmc_refs_popptr(2);
         result = set;
